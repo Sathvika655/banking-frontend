@@ -1,138 +1,138 @@
 import React, { useState, useEffect } from 'react';
+import { Container, Typography, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Button, Box, Alert } from '@mui/material';
 import axios from 'axios';
-import {
-  Container, Typography, Table, TableBody, TableCell, TableHead, TableRow,
-  Button, TextField, Paper, Box, Chip, CircularProgress, Alert
-} from '@mui/material';
-import './App.css';
 
-function App() {
-  const [customers, setCustomers] = useState([]);
+const App = () => {
   const [accounts, setAccounts] = useState([]);
-  const [newCustomer, setNewCustomer] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [customers, setCustomers] = useState([]);
+  const [transfer, setTransfer] = useState({ from: '', to: '', amount: '' });
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     fetchData();
+    const interval = setInterval(fetchData, 5000); // Refresh every 5s
+    return () => clearInterval(interval);
   }, []);
 
   const fetchData = async () => {
     try {
-      setLoading(true);
-      setError('');
-      const [customersRes, accountsRes] = await Promise.all([
-        axios.get('http://localhost:8080/api/customers'),
-        axios.get('http://localhost:8080/api/accounts')
+      const [accRes, custRes] = await Promise.all([
+        axios.get('http://localhost:8080/api/accounts'),
+        axios.get('http://localhost:8080/api/customers')
       ]);
-      setCustomers(customersRes.data);
-      setAccounts(accountsRes.data);
-    } catch (err) {
-      setError('Backend not running? Check Spring Boot localhost:8080');
-    } finally {
-      setLoading(false);
+      setAccounts(accRes.data);
+      setCustomers(custRes.data);
+    } catch (error) {
+      console.error('API error:', error);
     }
   };
 
-  const addCustomer = async () => {
-    if (!newCustomer.trim()) return;
+  const handleTransfer = async () => {
+    setLoading(true);
+    setMessage('');
     try {
-      await axios.post('http://localhost:8080/api/customers', { name: newCustomer });
-      setNewCustomer('');
+      await axios.post('http://localhost:8080/api/transfers/transfer', {
+        fromAccountNumber: transfer.from,
+        toAccountNumber: transfer.to,
+        amount: parseFloat(transfer.amount)
+      });
+      setMessage('✅ Transfer successful! Balances updated.');
+      setTransfer({ from: '', to: '', amount: '' });
       fetchData();
-    } catch (err) {
-      alert('Error adding customer');
+    } catch (error) {
+      setMessage('❌ ' + (error.response?.data || 'Transfer failed'));
     }
+    setLoading(false);
   };
-
-  if (loading) {
-    return (
-      <Container maxWidth="lg" style={{ padding: '50px', textAlign: 'center' }}>
-        <CircularProgress />
-        <Typography variant="h6" mt={2}>Loading Banking Dashboard...</Typography>
-      </Container>
-    );
-  }
 
   return (
-    <Container maxWidth="xl" style={{ padding: '20px' }}>
-      <Paper elevation={3} style={{ padding: '30px', marginBottom: '30px', textAlign: 'center' }}>
-        <Typography variant="h2" gutterBottom color="primary">
-          💳 Sathvika Banking Dashboard
-        </Typography>
-        <Typography variant="h6" color="textSecondary">
-          Full Stack Banking App - Spring Boot + React
-        </Typography>
-        <Button variant="outlined" onClick={fetchData} style={{ marginTop: '10px' }}>
-          🔄 Refresh Data
-        </Button>
-      </Paper>
+    <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Typography variant="h3" gutterBottom align="center" color="primary">
+        🏦 Sathvika Banking Dashboard
+      </Typography>
 
-      {error && (
-        <Alert severity="error" style={{ marginBottom: '20px' }}>
-          {error} <Button onClick={fetchData} size="small">Retry</Button>
-        </Alert>
-      )}
+      <Alert severity="info" sx={{ mb: 3 }}>
+        Backend: <strong>localhost:8080</strong> | Accounts: <strong>{accounts.length}</strong> |
+        Customers: <strong>{customers.length}</strong>
+      </Alert>
 
-      <Paper elevation={2} style={{ padding: '20px', marginBottom: '20px' }}>
-        <Typography variant="h5" gutterBottom>Add New Customer</Typography>
-        <Box style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+      {/* Transfer Form */}
+      <Paper elevation={3} sx={{ p: 3, mb: 4 }}>
+        <Typography variant="h5" gutterBottom>💸 Quick Transfer</Typography>
+        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'end' }}>
           <TextField
-            fullWidth
-            variant="outlined"
-            placeholder="Enter customer name"
-            value={newCustomer}
-            onChange={(e) => setNewCustomer(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && addCustomer()}
+            label="From"
+            value={transfer.from}
+            onChange={(e) => setTransfer({...transfer, from: e.target.value})}
+            size="small"
+            sx={{ minWidth: 140 }}
           />
-          <Button variant="contained" onClick={addCustomer} disabled={!newCustomer.trim()}>
-            Add Customer
+          <TextField
+            label="To"
+            value={transfer.to}
+            onChange={(e) => setTransfer({...transfer, to: e.target.value})}
+            size="small"
+            sx={{ minWidth: 140 }}
+          />
+          <TextField
+            label="Amount"
+            type="number"
+            value={transfer.amount}
+            onChange={(e) => setTransfer({...transfer, amount: e.target.value})}
+            size="small"
+            sx={{ minWidth: 120 }}
+          />
+          <Button
+            variant="contained"
+            onClick={handleTransfer}
+            disabled={loading || !transfer.from || !transfer.to || !transfer.amount}
+          >
+            {loading ? 'Processing...' : 'Transfer $'}
           </Button>
         </Box>
+        {message && (
+          <Alert sx={{ mt: 2 }} severity={message.includes('✅') ? 'success' : 'error'}>
+            {message}
+          </Alert>
+        )}
       </Paper>
 
-      <Paper elevation={2} style={{ padding: '20px', marginBottom: '20px' }}>
-        <Typography variant="h5" gutterBottom>Customers ({customers.length})</Typography>
-        <Table>
-          <TableHead><TableRow>
-            <TableCell>ID</TableCell>
-            <TableCell>Name</TableCell>
-          </TableRow></TableHead>
-          <TableBody>
-            {customers.map(c => (
-              <TableRow key={c.id}>
-                <TableCell>{c.id}</TableCell>
-                <TableCell>{c.name}</TableCell>
+      {/* Accounts Table */}
+      <Paper elevation={3} sx={{ mb: 4 }}>
+        <Typography variant="h6" sx={{ p: 2, bgcolor: 'primary.main', color: 'white' }}>
+          💳 Accounts ({accounts.length})
+        </Typography>
+        <TableContainer sx={{ maxHeight: 400 }}>
+          <Table stickyHeader>
+            <TableHead>
+              <TableRow>
+                <TableCell>ID</TableCell>
+                <TableCell>Account #</TableCell>
+                <TableCell align="right">Balance</TableCell>
+                <TableCell>Customer</TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Paper>
-
-      <Paper elevation={2} style={{ padding: '20px' }}>
-        <Typography variant="h5" gutterBottom>Accounts ({accounts.length})</Typography>
-        <Table>
-          <TableHead><TableRow>
-            <TableCell>ID</TableCell>
-            <TableCell>Account #</TableCell>
-            <TableCell>Balance</TableCell>
-            <TableCell>Customer</TableCell>
-          </TableRow></TableHead>
-          <TableBody>
-            {accounts.map(a => (
-              <TableRow key={a.id}>
-                <TableCell>{a.id}</TableCell>
-                <TableCell>{a.accountNumber}</TableCell>
-                <TableCell>${a.balance}</TableCell>
-                <TableCell>{a.customer?.name}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHead>
+            <TableBody>
+              {accounts.map((account) => (
+                <TableRow key={account.id} hover>
+                  <TableCell>{account.id}</TableCell>
+                  <TableCell><strong>{account.accountNumber}</strong></TableCell>
+                  <TableCell align="right">
+                    <Typography variant="h6" color="success.main">
+                      ${account.balance?.toLocaleString('en-US', {minimumFractionDigits: 2})}
+                    </Typography>
+                  </TableCell>
+                  <TableCell>{account.customer?.name}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
       </Paper>
     </Container>
   );
-}
+};
 
 export default App;
 
